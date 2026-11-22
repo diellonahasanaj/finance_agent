@@ -1,0 +1,590 @@
+# Personal Finance Advisor Agent
+
+A personal finance management application designed to help users organize their financial records, monitor expenses, manage budgets and debts, analyze their financial situation, and receive personalized recommendations.
+
+The system combines a React-based user interface, a FastAPI backend, JSON-based data persistence, statistical financial analysis, and an explainable rule-based decision engine.
+
+It was developed as a Bachelor-level software engineering project and is intended as a functional personal finance management prototype.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [System Architecture](#system-architecture)
+- [Technology Stack](#technology-stack)
+- [Financial Analysis and Decision Logic](#financial-analysis-and-decision-logic)
+- [Security and Data Privacy](#security-and-data-privacy)
+- [Project Structure](#project-structure)
+- [Installation and Setup](#installation-and-setup)
+- [Running the Application](#running-the-application)
+- [Testing](#testing)
+- [Known Limitations](#known-limitations)
+- [Future Improvements](#future-improvements)
+
+## Overview
+
+Personal Finance Advisor Agent provides users with tools to record and manage their financial activities and understand their spending behavior.
+
+The application processes user-specific financial records and generates analytical results and recommendations based on predefined rules and statistical calculations.
+
+Its main purpose is to make personal financial information easier to understand and support more informed budgeting and spending decisions.
+
+The system does not provide professional financial advice. Its recommendations are informational and are generated from the financial data available within the application.
+
+## Features
+
+### 1. User Authentication and Account Management
+
+- User registration and login.
+- Password-based authentication.
+- Email verification workflow.
+- Password recovery and reset functionality.
+- Access to user-specific financial records.
+- Profile and account management.
+- Client-side logout and protected application routes.
+
+### 2. Financial Record Management
+
+Users can manage their personal financial information through the application.
+
+Supported financial records include:
+
+- Income records.
+- Expense records.
+- Budget records.
+- Debt records.
+
+The application provides functionality for creating, viewing, updating, and deleting supported financial records.
+
+Financial information is associated with the authenticated user.
+
+### 3. Dashboard
+
+The dashboard provides an overview of the user's financial situation.
+
+It includes:
+
+- Monthly income and expense information.
+- Financial summaries.
+- Income-versus-expense visualization.
+- Expense category distribution.
+- Budget progress indicators.
+- Financial alerts and recommendations.
+
+Dashboard information is based on the financial records and analysis results available for the selected period.
+
+### 4. Financial Analysis
+
+The application analyzes financial records to provide information about spending and financial activity.
+
+Available analytical functionality includes:
+
+- Monthly financial analysis.
+- Income and expense comparison.
+- Expense categorization and category distribution.
+- Budget utilization analysis.
+- Spending trend analysis.
+- Identification of unusual expenses.
+- Financial Health Score calculation.
+
+### 5. Budget and Debt Management
+
+Users can organize their budgets and debt records.
+
+Budget functionality includes:
+
+- Creating and managing budgets.
+- Monitoring spending against budget limits.
+- Displaying budget utilization.
+- Identifying budget overruns.
+- Generating relevant alerts and recommendations.
+
+Debt records can also be managed to keep track of the user's recorded financial obligations.
+
+### 6. Financial Health Score
+
+The application calculates a Financial Health Score on a scale from 0 to 100.
+
+The score provides an overall indication of the user's financial condition based on the financial indicators and scoring rules implemented in the backend.
+
+The result is accompanied by an interpretation of the financial status.
+
+The score is intended as an informational indicator within the application, not as a professional credit rating or financial assessment.
+
+### 7. Anomaly Detection
+
+The system includes statistical anomaly detection for identifying potentially unusual expense transactions.
+
+The analysis uses the available expense data and statistical decision logic to identify transactions that differ from the expected spending pattern.
+
+Detected anomalies can help users review unexpected or unusually high expenses.
+
+An anomaly represents a statistical indication and does not necessarily mean that a transaction is incorrect or fraudulent.
+
+### 8. Recommendation Engine
+
+The Personal Finance Advisor uses an explainable rule-based recommendation engine.
+
+Recommendations are generated by evaluating available financial information, including:
+
+- Income and expenses.
+- Expense categories.
+- Budget limits and utilization.
+- Monthly cash-flow information.
+- Financial analysis results.
+
+The system prioritizes relevant financial observations and produces practical suggestions based on predefined application rules.
+
+Recommendations are generated from available user data. The decision process is rule-based and does not depend on an external generative AI service or a trained machine learning model.
+
+### 9. Financial Advisor Chat
+
+The application includes an interactive financial advisor interface.
+
+Users can ask questions about their recorded financial activity and receive responses based on the information available to the system.
+
+Supported interactions include:
+
+- General monthly financial analysis.
+- Expense-related questions.
+- Personalized recommendations.
+- Spending observations and practical suggestions.
+
+The advisor uses predefined intent recognition and financial decision logic to process supported requests.
+
+Its responses are generated using the application's financial data and rule-based logic.
+
+### 10. Analytics and Reports
+
+The application provides analytical views and visualizations to help users understand their financial activity.
+
+These include financial summaries, spending distributions, budget performance, and other available analytical indicators.
+
+The Analytics section provides additional information beyond the main dashboard.
+
+### 11. Transparency and Privacy Controls
+
+The application includes functionality for viewing information about financial data processing and managing user data.
+
+Available privacy-related functionality includes:
+
+- User-scoped financial records.
+- Information about stored data.
+- Data deletion controls.
+- Explanations of the application's financial decision logic.
+
+Financial records are stored in JSON files and are not encrypted at rest.
+
+## System Architecture
+
+The application follows a frontend-backend architecture.
+
+```text
++------------------------+
+|        Frontend        |
+|                        |
+|     React + Vite       |
+|     TypeScript         |
+|     Material UI        |
++-----------+------------+
+            |
+            | HTTP / REST API
+            |
++-----------v------------+
+|        Backend         |
+|                        |
+|        FastAPI         |
+|        Python          |
+|                        |
+| Authentication         |
+| Financial Management   |
+| Analytics              |
+| Recommendation Logic   |
++-----------+------------+
+            |
+            |
++-----------v------------+
+|     JSON Storage       |
+|                        |
+| User and Financial     |
+| Records                |
++------------------------+
+
+            |
+            v
+
++------------------------+
+|   Rule-Based Decision  |
+|        Engine          |
+|                        |
+| Financial Analysis     |
+| Health Score           |
+| Anomaly Detection      |
+| Recommendations        |
++------------------------+
+```
+
+The frontend communicates with the backend through HTTP requests. The backend handles authentication, financial operations, data processing, analytical calculations, and recommendation generation.
+
+Financial records are persisted using JSON-based file storage.
+
+## Technology Stack
+
+### Backend
+
+| Technology | Purpose |
+|---|---|
+| Python | Main backend programming language |
+| FastAPI | REST API development |
+| Pydantic | Data validation and schemas |
+| JSON | File-based data persistence |
+| JWT | Authentication tokens |
+| NumPy | Numerical and statistical calculations |
+| Pandas | Financial data processing and analysis |
+| Pytest | Backend automated testing |
+
+### Frontend
+
+| Technology | Purpose |
+|---|---|
+| React | User interface development |
+| TypeScript | Type-safe frontend development |
+| Vite | Development server and build tooling |
+| Material UI (MUI) | UI components and styling |
+| Axios | HTTP communication with the backend |
+| React Router | Client-side navigation |
+
+### Analytics and Decision Logic
+
+- Rule-based financial decision logic.
+- Statistical analysis of financial records.
+- Financial Health Score calculation.
+- Statistical anomaly detection.
+- Rule-based personalized recommendations.
+
+The project does not use a trained machine learning model or an external large language model to generate financial recommendations.
+
+## Financial Analysis and Decision Logic
+
+The application's analytical functionality is implemented in the backend.
+
+### Financial Health Score
+
+The system calculates a financial health indicator using the scoring logic implemented in the application.
+
+The resulting score ranges from 0 to 100 and is used to provide an overall interpretation of the user's recorded financial situation.
+
+### Expense Anomaly Detection
+
+The anomaly detection component analyzes expense records to identify potentially unusual spending transactions.
+
+Statistical calculations are used to evaluate expense values against the relevant spending patterns and implemented detection rules.
+
+### Recommendation Generation
+
+The recommendation engine evaluates financial indicators and applies predefined rules to identify relevant observations and suggestions.
+
+The recommendations are explainable because their generation is based on explicit application logic rather than an opaque external AI model.
+
+For the exact scoring weights, statistical thresholds, and recommendation conditions, refer to the implementation and the technical system documentation.
+
+## Security and Data Privacy
+
+The application implements authentication and user-specific access to financial information.
+
+Security-related functionality includes:
+
+- Password-based authentication.
+- JWT-based authentication.
+- Protected frontend routes.
+- User-scoped financial data access.
+- Validation of financial operations.
+- Account and financial data deletion functionality.
+
+### Data Storage
+
+Financial records are stored in JSON files on the backend.
+
+The application does not implement encryption at rest for these files. Access is controlled through the application's existing authentication and authorization mechanisms.
+
+### Authentication Limitations
+
+Logout removes the authentication token from the frontend and clears the current client authentication state.
+
+The backend uses stateless JWT authentication. Consequently, a previously copied token is not immediately revoked by logout and remains subject to its expiration.
+
+### Email Configuration
+
+Email verification and password recovery support SMTP configuration.
+
+Actual email delivery requires valid SMTP credentials. SMTP delivery has not been verified as part of the project's final automated test results.
+
+For local development, an explicitly enabled development verification-link mode is available. This mode is intended only for local demonstration and must not be enabled in production.
+
+## Project Structure
+
+The project is organized into separate frontend and backend directories.
+
+```text
+PersonalFinanceAdvisor/
+|
++-- backend_python/
+|   |
+|   +-- app/
+|   |   +-- api/
+|   |   +-- core/
+|   |   +-- schemas/
+|   |   +-- services/
+|   |
+|   +-- tests/
+|   +-- requirements.txt
+|   +-- SYSTEM_DOCUMENTATION.md
+|
++-- frontend/
+|   |
+|   +-- src/
+|   |   +-- components/
+|   |   +-- pages/
+|   |   +-- services/
+|   |   +-- utils/
+|   |
+|   +-- tests/
+|   +-- package.json
+|
++-- README.md
+```
+
+The structure above presents the main project areas. Individual files and additional modules may exist within these directories.
+
+## Installation and Setup
+
+### Prerequisites
+
+- Python 3.8 or newer.
+- Node.js and npm.
+- Git (optional, for cloning the repository).
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd PersonalFinanceAdvisor
+```
+
+Replace `<repository-url>` with the actual repository URL.
+
+### 2. Set Up the Backend
+
+Create a Python virtual environment:
+
+```bash
+python -m venv venv
+```
+
+Activate it on Windows PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Install backend dependencies:
+
+```bash
+cd backend_python
+pip install -r requirements.txt
+```
+
+### 3. Configure Backend Environment Variables
+
+Create a local environment file based on the provided example, if available:
+
+```text
+backend_python/.env
+```
+
+Configure a unique JWT secret for the local environment.
+
+A secret can be generated with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Keep the secret private and do not commit the `.env` file.
+
+For email verification and password recovery through actual email delivery, configure the required SMTP settings.
+
+For local demonstration without SMTP, the explicitly enabled development verification-link functionality can be used. It must remain disabled outside local development.
+
+### 4. Set Up the Frontend
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Configure the API URL in the frontend environment file when required:
+
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+## Running the Application
+
+The backend and frontend must run simultaneously.
+
+### Start the Backend
+
+From the `backend_python` directory, run:
+
+```powershell
+..\venv\Scripts\python.exe -m uvicorn app.core.app:create_app --factory --host 127.0.0.1 --port 8000 --reload
+```
+
+The backend will be available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+Interactive API documentation is available at:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### Start the Frontend
+
+From the `frontend` directory, run:
+
+```bash
+npm run dev -- --host 127.0.0.1
+```
+
+The frontend will normally be available at:
+
+```text
+http://localhost:5173
+```
+
+### Initial Application Usage
+
+1. Open the frontend in a browser.
+2. Register a user account.
+3. Complete the email verification workflow using the configured email or permitted local development mode.
+4. Log in.
+5. Add income, expenses, budgets, and debt records.
+6. Explore the dashboard and analytics.
+7. Review the Financial Health Score and detected anomalies.
+8. Use the financial advisor to request analysis and recommendations.
+
+The application uses the financial information recorded under the authenticated account.
+
+## Testing
+
+The project includes automated backend and frontend tests.
+
+### Backend Tests
+
+From the `backend_python` directory:
+
+```bash
+python -B -m pytest tests -q -p no:cacheprovider --disable-warnings
+```
+
+Final verification result:
+
+**234 tests passed.**
+
+### Frontend Tests
+
+From the `frontend` directory:
+
+```bash
+npm.cmd test
+```
+
+Final verification result:
+
+**18 tests passed.**
+
+### TypeScript Validation
+
+From the `frontend` directory:
+
+```bash
+npx.cmd tsc --noEmit -p tsconfig.app.json
+```
+
+The final TypeScript validation completed successfully with no reported errors.
+
+### Final Verification Summary
+
+| Verification | Result |
+|---|---|
+| Backend automated tests | 234 passed |
+| Frontend automated tests | 18 passed |
+| TypeScript validation | Passed |
+| Git whitespace and patch validation | Passed |
+
+The backend test run reported 488 warnings. These were warnings rather than test failures.
+
+These results describe the final automated verification performed on the project. They do not represent a full external security audit or comprehensive browser-based end-to-end testing.
+
+## Known Limitations
+
+The application is a functional academic prototype and has several limitations:
+
+1. **JSON-based persistence:** Financial information is stored in JSON files rather than a production database.
+2. **Single-process operation:** File coordination uses process-local locking and is not designed for multiple independent backend worker processes.
+3. **Data encryption:** JSON records are not encrypted at rest.
+4. **JWT logout:** Client-side logout does not immediately revoke previously copied authentication tokens.
+5. **Email delivery:** Actual SMTP delivery requires external configuration and has not been verified.
+6. **Rule-based recommendations:** Financial recommendations depend on predefined rules and available user records.
+7. **No trained machine learning model:** The system does not train or deploy an ML model for financial predictions.
+8. **No external LLM integration:** The financial advisor uses implemented application logic rather than an external generative AI service.
+9. **Statistical anomaly detection:** Detected anomalies are indicators for review and are not proof of fraudulent activity.
+10. **No bank integration:** Financial information is entered and managed within the application rather than synchronized with external bank accounts.
+11. **No automatic currency conversion:** Currency settings affect the display of monetary values; they do not perform exchange-rate conversion.
+
+These limitations define the current scope of the project and provide opportunities for future development.
+
+## Future Improvements
+
+Potential extensions of the system include:
+
+- Integration with a relational or document-oriented database.
+- Encryption of sensitive financial records at rest.
+- Improved session and token revocation mechanisms.
+- Automated browser-based end-to-end testing.
+- Verification of production SMTP delivery.
+- External banking integrations.
+- More advanced financial analytics.
+- Additional financial planning functionality.
+- Enhanced reporting and historical comparisons.
+
+These are possible future improvements and are not presented as implemented features.
+
+## Documentation
+
+Additional technical information is available in:
+
+- `backend_python/SYSTEM_DOCUMENTATION.md` – technical documentation of the backend and system logic.
+- `http://localhost:8000/docs` – interactive API documentation when the backend is running.
+
+## Project Status
+
+The Personal Finance Advisor Agent has completed its main implementation and final automated verification.
+
+The application is ready for a supervised Bachelor thesis demonstration.
+
+**Project:** Personal Finance Advisor Agent
+**Architecture:** React + TypeScript frontend, FastAPI backend, JSON persistence
+**Decision approach:** Explainable rule-based financial analysis and recommendations
+**Testing:** 234 backend tests and 18 frontend tests passed
+
+---
+
+*Developed as a Bachelor-level software engineering project.*
