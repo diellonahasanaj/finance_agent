@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import {
   Box,
@@ -37,28 +38,68 @@ interface HowItWorksData {
   disclaimer: string;
 }
 
+interface HowItWorksResponse {
+  how_it_works: HowItWorksData;
+}
+
+interface ApiError {
+  response?: {
+    data?: {
+      detail?: unknown;
+    };
+  };
+}
+
+const getErrorMessage = (error: unknown): string => {
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const apiError = error as ApiError;
+    const detail = apiError.response?.data?.detail;
+
+    if (typeof detail === "string") {
+      return detail;
+    }
+  }
+
+  return "Failed to load information";
+};
+
 function TransparencyPage() {
   const theme = useTheme();
+
   const [data, setData] = useState<HowItWorksData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchHowItWorks();
-  }, []);
+    let cancelled = false;
 
-  const fetchHowItWorks = async () => {
-    try {
-      setLoading(true);
-      const response = await API.get("/recommendations/how-it-works");
-      setData(response.data.how_it_works);
-      setError("");
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Failed to load information");
-    } finally {
-      setLoading(false);
-    }
-  };
+    const loadHowItWorks = async () => {
+      try {
+        const response = await API.get<HowItWorksResponse>(
+          "/recommendations/how-it-works"
+        );
+
+        if (cancelled) return;
+
+        setData(response.data.how_it_works);
+        setError("");
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(getErrorMessage(err));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadHowItWorks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const getIconForNumber = (num: number) => {
     const icons = [
@@ -69,6 +110,7 @@ function TransparencyPage() {
       <Security />,
       <Gavel />,
     ];
+
     return icons[Math.min(num - 1, icons.length - 1)] || <Info />;
   };
 
@@ -86,10 +128,12 @@ function TransparencyPage() {
         >
           🔍 How It Works
         </Typography>
+
         <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
           Understand how the Personal Finance Advisor Agent generates
           recommendations
         </Typography>
+
         <Divider />
       </Box>
 
@@ -119,10 +163,7 @@ function TransparencyPage() {
         <>
           {/* Process Overview */}
           <Box sx={{ mb: 4 }}>
-            <Typography
-              variant="h5"
-              sx={{ fontWeight: 600, mb: 3 }}
-            >
+            <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
               📋 The AI Advisory Process
             </Typography>
 
@@ -170,13 +211,11 @@ function TransparencyPage() {
                           <Box>
                             <Typography
                               variant="h6"
-                              sx={{
-                                fontWeight: 600,
-                                mb: 1,
-                              }}
+                              sx={{ fontWeight: 600, mb: 1 }}
                             >
                               {section.title}
                             </Typography>
+
                             <Typography
                               variant="body2"
                               color="text.secondary"
@@ -198,10 +237,7 @@ function TransparencyPage() {
 
           {/* Ethical Guidelines */}
           <Box sx={{ mb: 4 }}>
-            <Typography
-              variant="h5"
-              sx={{ fontWeight: 600, mb: 3 }}
-            >
+            <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
               ✅ Our Ethical Commitment
             </Typography>
 
@@ -236,10 +272,8 @@ function TransparencyPage() {
                             mt: 0.5,
                           }}
                         />
-                        <Typography
-                          variant="body2"
-                          sx={{ lineHeight: 1.6 }}
-                        >
+
+                        <Typography variant="body2" sx={{ lineHeight: 1.6 }}>
                           {guideline}
                         </Typography>
                       </Box>
@@ -254,10 +288,7 @@ function TransparencyPage() {
 
           {/* FAQ Section */}
           <Box sx={{ mb: 4 }}>
-            <Typography
-              variant="h5"
-              sx={{ fontWeight: 600, mb: 3 }}
-            >
+            <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
               ❓ Frequently Asked Questions
             </Typography>
 
@@ -274,6 +305,7 @@ function TransparencyPage() {
                     Is this system a financial advisor?
                   </Typography>
                 </AccordionSummary>
+
                 <AccordionDetails>
                   <Typography variant="body2" color="text.secondary">
                     No. This system is an <strong>educational tool</strong> that
@@ -292,6 +324,7 @@ function TransparencyPage() {
                     How are my recommendations generated?
                   </Typography>
                 </AccordionSummary>
+
                 <AccordionDetails>
                   <Typography variant="body2" color="text.secondary">
                     Recommendations are generated using <strong>rule-based</strong>{" "}
@@ -310,6 +343,7 @@ function TransparencyPage() {
                     Is my financial data private?
                   </Typography>
                 </AccordionSummary>
+
                 <AccordionDetails>
                   <Typography variant="body2" color="text.secondary">
                     Yes. Your financial data is stored securely and is{" "}
@@ -327,6 +361,7 @@ function TransparencyPage() {
                     Can I trust these recommendations?
                   </Typography>
                 </AccordionSummary>
+
                 <AccordionDetails>
                   <Typography variant="body2" color="text.secondary">
                     Recommendations are based on sound financial principles and
@@ -350,6 +385,7 @@ function TransparencyPage() {
                     What categories of expenses are supported?
                   </Typography>
                 </AccordionSummary>
+
                 <AccordionDetails>
                   <Typography variant="body2" color="text.secondary">
                     We support the following expense categories:
@@ -379,6 +415,7 @@ function TransparencyPage() {
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
               📋 Legal Disclaimer
             </Typography>
+
             <Typography variant="body2" color="text.secondary">
               {data.disclaimer}
             </Typography>
@@ -400,16 +437,15 @@ function TransparencyPage() {
                     fontSize: 28,
                   }}
                 />
+
                 <Box>
                   <Typography
                     variant="h6"
-                    sx={{
-                      fontWeight: 600,
-                      mb: 1,
-                    }}
+                    sx={{ fontWeight: 600, mb: 1 }}
                   >
                     🔒 Your Privacy Matters
                   </Typography>
+
                   <Typography variant="body2" color="text.secondary">
                     Financial records are stored locally in JSON files and
                     protected by the application’s authentication and access

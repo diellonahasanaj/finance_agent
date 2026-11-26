@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Typography,
@@ -14,6 +15,7 @@ import {
   alpha,
   useTheme,
 } from "@mui/material";
+import type { ChipProps } from "@mui/material/Chip";
 import {
   Lightbulb,
   TrendingDown,
@@ -49,29 +51,79 @@ interface RecommendationsData {
   period?: string;
 }
 
+interface RecommendationColors {
+  bg: string;
+  icon: string;
+  chip: ChipProps["color"];
+}
+
 function RecommendationsPage() {
   const theme = useTheme();
+
   const [data, setData] = useState<RecommendationsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  // Initial data loading
   useEffect(() => {
-    fetchRecommendations();
+    let cancelled = false;
+
+    const loadRecommendations = async () => {
+      try {
+        const response = await API.get<RecommendationsData>(
+          "/recommendations"
+        );
+
+        if (!cancelled) {
+          setData(response.data);
+          setError("");
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(
+            getApiErrorMessage(
+              err,
+              "Failed to load recommendations"
+            )
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadRecommendations();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const fetchRecommendations = async () => {
+  // Manual refresh
+  const fetchRecommendations = useCallback(async () => {
+    setLoading(true);
+
     try {
-      setLoading(true);
-      const response = await API.get("/recommendations");
+      const response = await API.get<RecommendationsData>(
+        "/recommendations"
+      );
+
       setData(response.data);
       setError("");
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, "Failed to load recommendations"));
+    } catch (err: unknown) {
+      setError(
+        getApiErrorMessage(
+          err,
+          "Failed to load recommendations"
+        )
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const getRecommendationIcon = (type: string) => {
     switch (type) {
@@ -90,31 +142,56 @@ function RecommendationsPage() {
     }
   };
 
-  const getRecommendationColor = (priority: string) => {
+  const getRecommendationColor = (
+    priority: string
+  ): RecommendationColors => {
     switch (priority) {
       case "high":
-        return { bg: "#ff5252", icon: "#ff5252", chip: "error" };
+        return {
+          bg: "#ff5252",
+          icon: "#ff5252",
+          chip: "error",
+        };
       case "medium":
-        return { bg: "#ff9800", icon: "#ff9800", chip: "warning" };
+        return {
+          bg: "#ff9800",
+          icon: "#ff9800",
+          chip: "warning",
+        };
       case "low":
-        return { bg: "#2196f3", icon: "#2196f3", chip: "info" };
+        return {
+          bg: "#2196f3",
+          icon: "#2196f3",
+          chip: "info",
+        };
       default:
-        return { bg: "#9e9e9e", icon: "#9e9e9e", chip: "default" };
+        return {
+          bg: "#9e9e9e",
+          icon: "#9e9e9e",
+          chip: "default",
+        };
     }
   };
 
-  const handleSaveRecommendation = async (rec: Recommendation) => {
+  const handleSaveRecommendation = async (
+    rec: Recommendation
+  ) => {
     try {
       await API.post("/recommendations/recommendations/save", rec);
-      // You could show a toast/snackbar here
       console.log("Recommendation saved!");
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Error saving recommendation:", err);
     }
   };
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: '100%', overflow: 'hidden' }}>
+    <Box
+      sx={{
+        p: { xs: 2, sm: 3 },
+        maxWidth: "100%",
+        overflow: "hidden",
+      }}
+    >
       {/* Header */}
       <Box
         sx={{
@@ -132,16 +209,28 @@ function RecommendationsPage() {
             component="h1"
             sx={{
               fontWeight: 700,
-              fontSize: { xs: '1.75rem', sm: '3rem' },
+              fontSize: { xs: "1.75rem", sm: "3rem" },
               mb: 1,
             }}
           >
             Financial Recommendations
           </Typography>
-          <Typography variant="body1" sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }} color="text.secondary">
+
+          <Typography
+            variant="body1"
+            sx={{
+              fontSize: { xs: "0.875rem", sm: "1rem" },
+            }}
+            color="text.secondary"
+          >
             Rule-based suggestions from your financial records
           </Typography>
-          {data?.period && <Typography variant="caption" color="text.secondary">Based on records for {data.period}</Typography>}
+
+          {data?.period && (
+            <Typography variant="caption" color="text.secondary">
+              Based on records for {data.period}
+            </Typography>
+          )}
         </Box>
 
         <IconButton
@@ -194,12 +283,25 @@ function RecommendationsPage() {
                     p: 2,
                     textAlign: "center",
                     borderRadius: 2,
-                    backgroundColor: alpha(theme.palette.primary.main, 0.06),
+                    backgroundColor: alpha(
+                      theme.palette.primary.main,
+                      0.06
+                    ),
                   }}
                 >
-                  <Typography variant="h4" sx={{ fontWeight: 700, fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: {
+                        xs: "1.5rem",
+                        sm: "2.125rem",
+                      },
+                    }}
+                  >
                     {data.total_count}
                   </Typography>
+
                   <Typography variant="body2" color="text.secondary">
                     Total Recommendations
                   </Typography>
@@ -218,12 +320,30 @@ function RecommendationsPage() {
                     p: 2,
                     textAlign: "center",
                     borderRadius: 2,
-                    backgroundColor: alpha(theme.palette.error.main, 0.06),
+                    backgroundColor: alpha(
+                      theme.palette.error.main,
+                      0.06
+                    ),
                   }}
                 >
-                  <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.error.main, fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
-                    {data.recommendations.filter((r) => r.priority === "high").length}
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 700,
+                      color: theme.palette.error.main,
+                      fontSize: {
+                        xs: "1.5rem",
+                        sm: "2.125rem",
+                      },
+                    }}
+                  >
+                    {
+                      data.recommendations.filter(
+                        (r) => r.priority === "high"
+                      ).length
+                    }
                   </Typography>
+
                   <Typography variant="body2" color="text.secondary">
                     High Priority
                   </Typography>
@@ -242,12 +362,33 @@ function RecommendationsPage() {
                     p: 2,
                     textAlign: "center",
                     borderRadius: 2,
-                    backgroundColor: alpha(theme.palette.success.main, 0.06),
+                    backgroundColor: alpha(
+                      theme.palette.success.main,
+                      0.06
+                    ),
                   }}
                 >
-                  <Typography variant="h4" sx={{ fontWeight: 700, color: theme.palette.success.main, fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
-                    {formatCurrency(Math.max(0, ...data.recommendations.map((item) => item.potential_savings || 0)))}
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 700,
+                      color: theme.palette.success.main,
+                      fontSize: {
+                        xs: "1.5rem",
+                        sm: "2.125rem",
+                      },
+                    }}
+                  >
+                    {formatCurrency(
+                      Math.max(
+                        0,
+                        ...data.recommendations.map(
+                          (item) => item.potential_savings || 0
+                        )
+                      )
+                    )}
                   </Typography>
+
                   <Typography variant="body2" color="text.secondary">
                     Largest Single Monthly Estimate
                   </Typography>
@@ -257,7 +398,14 @@ function RecommendationsPage() {
           </Grid>
 
           {/* Recommendations List */}
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 3, mb: 4 }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 3,
+              mb: 4,
+            }}
+          >
             {data.recommendations.length > 0 ? (
               data.recommendations.map((rec, index) => {
                 const colors = getRecommendationColor(rec.priority);
@@ -278,7 +426,8 @@ function RecommendationsPage() {
                         border: `2px solid ${colors.bg}22`,
                         "&:hover": {
                           transform: "translateY(-4px)",
-                          boxShadow: "0 8px 30px rgba(0, 0, 0, 0.12)",
+                          boxShadow:
+                            "0 8px 30px rgba(0, 0, 0, 0.12)",
                           borderColor: colors.bg,
                         },
                       }}
@@ -293,7 +442,10 @@ function RecommendationsPage() {
                             alignItems: "flex-start",
                             gap: 2,
                             mb: 2,
-                            flexWrap: { xs: 'wrap', sm: 'nowrap' },
+                            flexWrap: {
+                              xs: "wrap",
+                              sm: "nowrap",
+                            },
                           }}
                         >
                           <Avatar
@@ -319,40 +471,60 @@ function RecommendationsPage() {
                             >
                               <Typography
                                 variant="h6"
-                                sx={{ fontWeight: 600, fontSize: { xs: '1rem', sm: '1.25rem' } }}
+                                sx={{
+                                  fontWeight: 600,
+                                  fontSize: {
+                                    xs: "1rem",
+                                    sm: "1.25rem",
+                                  },
+                                }}
                               >
                                 {rec.title}
                               </Typography>
+
                               <Chip
                                 size="small"
                                 label={rec.priority.toUpperCase()}
-                                color={colors.chip as any}
+                                color={colors.chip}
                                 variant="outlined"
                               />
                             </Box>
+
                             <Typography
                               variant="body2"
                               color="text.secondary"
-                              sx={{ mb: 1, wordBreak: 'break-word' }}
+                              sx={{
+                                mb: 1,
+                                wordBreak: "break-word",
+                              }}
                             >
                               {formatCurrencyText(rec.recommendation)}
                             </Typography>
                           </Box>
 
-                          <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              gap: 1,
+                              flexShrink: 0,
+                            }}
+                          >
                             <IconButton
                               size="small"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleSaveRecommendation(rec);
+                                void handleSaveRecommendation(rec);
                               }}
                             >
                               <BookmarkAdd fontSize="small" />
                             </IconButton>
+
                             <IconButton
                               size="small"
                               onClick={() =>
-                                setExpandedId(isExpanded ? null : rec.id)
+                                setExpandedId(
+                                  isExpanded ? null : rec.id
+                                )
                               }
                             >
                               <ArrowRight
@@ -393,6 +565,7 @@ function RecommendationsPage() {
                                 >
                                   📋 Why This Matters
                                 </Typography>
+
                                 <Typography
                                   variant="body2"
                                   color="text.secondary"
@@ -404,7 +577,7 @@ function RecommendationsPage() {
                                     ),
                                     borderLeft: `3px solid ${colors.bg}`,
                                     borderRadius: 1,
-                                    wordBreak: 'break-word',
+                                    wordBreak: "break-word",
                                   }}
                                 >
                                   {formatCurrencyText(rec.explanation)}
@@ -412,65 +585,92 @@ function RecommendationsPage() {
                               </Box>
 
                               {/* Potential Savings */}
-                              {rec.potential_savings != null && rec.potential_savings > 0 && (
-                                <Box sx={{ mb: 2 }}>
-                                  <Typography
-                                    variant="subtitle2"
-                                    sx={{ fontWeight: 600, mb: 1 }}
-                                  >
-                                    💰 Potential Savings
-                                  </Typography>
-                                  <Typography
-                                    variant="h6"
-                                    sx={{
-                                      color: theme.palette.success.main,
-                                      fontWeight: 700,
-                                      fontSize: { xs: '1rem', sm: '1.25rem' },
-                                    }}
-                                  >
-                                    {formatCurrency(rec.potential_savings)}/month
-                                  </Typography>
-                                </Box>
-                              )}
+                              {rec.potential_savings != null &&
+                                rec.potential_savings > 0 && (
+                                  <Box sx={{ mb: 2 }}>
+                                    <Typography
+                                      variant="subtitle2"
+                                      sx={{
+                                        fontWeight: 600,
+                                        mb: 1,
+                                      }}
+                                    >
+                                      💰 Potential Savings
+                                    </Typography>
+
+                                    <Typography
+                                      variant="h6"
+                                      sx={{
+                                        color:
+                                          theme.palette.success.main,
+                                        fontWeight: 700,
+                                        fontSize: {
+                                          xs: "1rem",
+                                          sm: "1.25rem",
+                                        },
+                                      }}
+                                    >
+                                      {formatCurrency(
+                                        rec.potential_savings
+                                      )}
+                                      /month
+                                    </Typography>
+                                  </Box>
+                                )}
 
                               {/* Action Steps */}
                               <Box sx={{ mb: 2 }}>
                                 <Typography
                                   variant="subtitle2"
-                                  sx={{ fontWeight: 600, mb: 1 }}
+                                  sx={{
+                                    fontWeight: 600,
+                                    mb: 1,
+                                  }}
                                 >
                                   ✅ Action Steps
                                 </Typography>
-                                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                                  {rec.action_steps.map((step, idx) => (
-                                    <Box
-                                      key={idx}
-                                      sx={{
-                                        display: "flex",
-                                        gap: 1,
-                                        alignItems: "flex-start",
-                                      }}
-                                    >
-                                      <Typography
-                                        variant="body2"
+
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 1,
+                                  }}
+                                >
+                                  {rec.action_steps.map(
+                                    (step, idx) => (
+                                      <Box
+                                        key={idx}
                                         sx={{
-                                          fontWeight: 600,
-                                          color: colors.bg,
-                                          minWidth: 20,
-                                          flexShrink: 0,
+                                          display: "flex",
+                                          gap: 1,
+                                          alignItems: "flex-start",
                                         }}
                                       >
-                                        {idx + 1}.
-                                      </Typography>
-                                      <Typography
-                                        variant="body2"
-                                        color="text.secondary"
-                                        sx={{ wordBreak: 'break-word' }}
-                                      >
-                                        {step}
-                                      </Typography>
-                                    </Box>
-                                  ))}
+                                        <Typography
+                                          variant="body2"
+                                          sx={{
+                                            fontWeight: 600,
+                                            color: colors.bg,
+                                            minWidth: 20,
+                                            flexShrink: 0,
+                                          }}
+                                        >
+                                          {idx + 1}.
+                                        </Typography>
+
+                                        <Typography
+                                          variant="body2"
+                                          color="text.secondary"
+                                          sx={{
+                                            wordBreak: "break-word",
+                                          }}
+                                        >
+                                          {step}
+                                        </Typography>
+                                      </Box>
+                                    )
+                                  )}
                                 </Box>
                               </Box>
                             </Box>
@@ -483,7 +683,8 @@ function RecommendationsPage() {
               })
             ) : (
               <Alert severity="info">
-                No recommendations at this time. Keep tracking your expenses!
+                No recommendations at this time. Keep tracking your
+                expenses!
               </Alert>
             )}
           </Box>
@@ -493,16 +694,27 @@ function RecommendationsPage() {
             sx={{
               p: 3,
               borderRadius: 3,
-              backgroundColor: alpha(theme.palette.info.main, 0.05),
-              border: `1px solid ${alpha(theme.palette.info.main, 0.2)}`,
+              backgroundColor: alpha(
+                theme.palette.info.main,
+                0.05
+              ),
+              border: `1px solid ${alpha(
+                theme.palette.info.main,
+                0.2
+              )}`,
             }}
           >
             <Box sx={{ display: "flex", gap: 2 }}>
               <Info color="info" sx={{ mt: 0.5 }} />
+
               <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 600, mb: 1 }}
+                >
                   💡 About These Recommendations
                 </Typography>
+
                 <Typography variant="body2" color="text.secondary">
                   {data.ethical_disclaimer}
                 </Typography>

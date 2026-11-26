@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   Box,
@@ -21,9 +22,18 @@ import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { importErrorMessage, importSuccessSummary } from "../utils/importFeedback";
 
+interface ApiError {
+  response?: {
+    data?: {
+      detail?: string;
+    };
+  };
+}
+
 function DataManagement() {
   const theme = useTheme();
   const navigate = useNavigate();
+
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState("");
   const [error, setError] = useState("");
@@ -42,6 +52,7 @@ function DataManagement() {
       setError("");
       setSuccess("");
       setLoading(true);
+
       const formData = new FormData();
       formData.append("file", importFile);
 
@@ -58,8 +69,8 @@ function DataManagement() {
 
       setSuccess(importSuccessSummary(importType, response.data));
       setImportFile(null);
-      setTimeout(() => setSuccess(""), 3000);
-    } catch (err: any) {
+      window.setTimeout(() => setSuccess(""), 3000);
+    } catch (err: unknown) {
       setError(importErrorMessage(err));
     } finally {
       setLoading(false);
@@ -71,34 +82,65 @@ function DataManagement() {
       setError("");
       setSuccess("");
       setExporting(format);
-      const response = await API.get(`/finance/export/${format}`, { responseType: "blob" });
-      const contentType = String(response.headers["content-type"] || (format === "json" ? "application/json" : "text/csv;charset=utf-8"));
-      const blob = response.data instanceof Blob
-        ? response.data
-        : new Blob([response.data], { type: contentType });
+
+      const response = await API.get(`/finance/export/${format}`, {
+        responseType: "blob",
+      });
+
+      const contentType = String(
+        response.headers["content-type"] ||
+          (format === "json"
+            ? "application/json"
+            : "text/csv;charset=utf-8")
+      );
+
+      const blob =
+        response.data instanceof Blob
+          ? response.data
+          : new Blob([response.data], { type: contentType });
+
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
+
       link.href = objectUrl;
       link.download = `financial-data.${format}`;
+
       document.body.appendChild(link);
       link.click();
       link.remove();
+
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      setSuccess(`${format.toUpperCase()} export is ready; your browser should start the download.`);
+
+      setSuccess(
+        `${format.toUpperCase()} export is ready; your browser should start the download.`
+      );
+
       window.setTimeout(() => setSuccess(""), 4000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       let message = "Failed to download your financial data";
-      const responseData = err.response?.data;
+
+      const apiError = err as ApiError;
+      const responseData = apiError.response?.data;
+
       if (responseData instanceof Blob) {
         try {
-          const errorBody = JSON.parse(await responseData.text());
-          message = errorBody.detail || message;
+          const errorBody: unknown = JSON.parse(await responseData.text());
+
+          if (
+            typeof errorBody === "object" &&
+            errorBody !== null &&
+            "detail" in errorBody &&
+            typeof errorBody.detail === "string"
+          ) {
+            message = errorBody.detail;
+          }
         } catch {
           // Keep the generic message if the server did not return readable JSON.
         }
-      } else if (responseData?.detail) {
-        message = responseData.detail;
+      } else if (apiError.response?.data?.detail) {
+        message = apiError.response.data.detail;
       }
+
       setError(message);
     } finally {
       setExporting("");
@@ -113,9 +155,23 @@ function DataManagement() {
   ];
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: '100%', overflow: 'hidden' }}>
-      {/* Header */}
-      <Box sx={{ mb: 4, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
+    <Box
+      sx={{
+        p: { xs: 2, sm: 3 },
+        maxWidth: "100%",
+        overflow: "hidden",
+      }}
+    >
+      <Box
+        sx={{
+          mb: 4,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 2,
+        }}
+      >
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Button
             startIcon={<ArrowBack />}
@@ -124,23 +180,41 @@ function DataManagement() {
           >
             Back to Settings
           </Button>
-          <Typography variant="h4" sx={{ fontWeight: 600, fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
+
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 600,
+              fontSize: { xs: "1.75rem", sm: "2.125rem" },
+            }}
+          >
             Data Management
           </Typography>
+
           <Typography variant="body2" color="text.secondary">
             Import and export your financial data
           </Typography>
         </Box>
       </Box>
 
-      {/* Alerts */}
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError("")}>
-          <Typography sx={{ whiteSpace: "pre-line" }}>{error}</Typography>
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          onClose={() => setError("")}
+        >
+          <Typography sx={{ whiteSpace: "pre-line" }}>
+            {error}
+          </Typography>
         </Alert>
       )}
+
       {success && (
-        <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSuccess("")}>
+        <Alert
+          severity="success"
+          sx={{ mb: 3 }}
+          onClose={() => setSuccess("")}
+        >
           {success}
         </Alert>
       )}
@@ -150,21 +224,41 @@ function DataManagement() {
           <Typography variant="h6" sx={{ mb: 1, fontWeight: 600 }}>
             Export Data
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Download your income, expenses, budgets, and debts. Exports contain only your financial records.
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 3 }}
+          >
+            Download your income, expenses, budgets, and debts. Exports
+            contain only your financial records.
           </Typography>
+
           <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
             <Button
               variant="outlined"
-              startIcon={exporting === "json" ? <CircularProgress size={18} /> : <FileDownload />}
+              startIcon={
+                exporting === "json" ? (
+                  <CircularProgress size={18} />
+                ) : (
+                  <FileDownload />
+                )
+              }
               disabled={Boolean(exporting) || loading}
               onClick={() => handleExport("json")}
             >
               {exporting === "json" ? "Exporting JSON..." : "Export JSON"}
             </Button>
+
             <Button
               variant="outlined"
-              startIcon={exporting === "csv" ? <CircularProgress size={18} /> : <FileDownload />}
+              startIcon={
+                exporting === "csv" ? (
+                  <CircularProgress size={18} />
+                ) : (
+                  <FileDownload />
+                )
+              }
               disabled={Boolean(exporting) || loading}
               onClick={() => handleExport("csv")}
             >
@@ -179,8 +273,14 @@ function DataManagement() {
           <Typography variant="h6" sx={{ mb: 3, fontWeight: 600 }}>
             Import Data
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Upload financial data from a JSON or CSV file. Make sure the file format matches the expected structure.
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mb: 3 }}
+          >
+            Upload financial data from a JSON or CSV file. Make sure the
+            file format matches the expected structure.
           </Typography>
 
           <Card
@@ -200,17 +300,28 @@ function DataManagement() {
                 gap: 2,
               }}
             >
-              <FileUpload sx={{ fontSize: 48, color: theme.palette.primary.main }} />
-              <Typography variant="body2" color="text.secondary" textAlign="center">
+              <FileUpload
+                sx={{ fontSize: 48, color: theme.palette.primary.main }}
+              />
+
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                textAlign="center"
+              >
                 Drag and drop your file here, or click to select
               </Typography>
+
               <input
                 type="file"
                 accept={importFormat === "json" ? ".json" : ".csv"}
-                onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                onChange={(e) =>
+                  setImportFile(e.target.files?.[0] || null)
+                }
                 style={{ display: "none" }}
                 id="file-upload"
               />
+
               <label htmlFor="file-upload">
                 <Button
                   variant="contained"
@@ -221,6 +332,7 @@ function DataManagement() {
                   Select File
                 </Button>
               </label>
+
               {importFile && (
                 <Chip
                   label={importFile.name}
@@ -231,42 +343,70 @@ function DataManagement() {
             </Box>
           </Card>
 
-          <Box sx={{ display: "flex", gap: 2, mb: 3, flexWrap: "wrap" }}>
-            <Box sx={{ minWidth: { xs: '100%', sm: 200 } }}>
-              <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
+          <Box
+            sx={{
+              display: "flex",
+              gap: 2,
+              mb: 3,
+              flexWrap: "wrap",
+            }}
+          >
+            <Box sx={{ minWidth: { xs: "100%", sm: 200 } }}>
+              <Typography
+                variant="body2"
+                sx={{ mb: 1, fontWeight: 500 }}
+              >
                 Data Type
               </Typography>
+
               <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
                 {importTypes.map((type) => (
                   <Chip
                     key={type.value}
                     label={type.label}
                     onClick={() => setImportType(type.value)}
-                    color={importType === type.value ? "primary" : "default"}
-                    variant={importType === type.value ? "filled" : "outlined"}
+                    color={
+                      importType === type.value ? "primary" : "default"
+                    }
+                    variant={
+                      importType === type.value ? "filled" : "outlined"
+                    }
                     clickable
                   />
                 ))}
               </Box>
             </Box>
 
-            <Box sx={{ minWidth: { xs: '100%', sm: 200 } }}>
-              <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
+            <Box sx={{ minWidth: { xs: "100%", sm: 200 } }}>
+              <Typography
+                variant="body2"
+                sx={{ mb: 1, fontWeight: 500 }}
+              >
                 File Format
               </Typography>
+
               <Box sx={{ display: "flex", gap: 1 }}>
                 <Chip
                   label="JSON"
                   onClick={() => setImportFormat("json")}
-                  color={importFormat === "json" ? "primary" : "default"}
-                  variant={importFormat === "json" ? "filled" : "outlined"}
+                  color={
+                    importFormat === "json" ? "primary" : "default"
+                  }
+                  variant={
+                    importFormat === "json" ? "filled" : "outlined"
+                  }
                   clickable
                 />
+
                 <Chip
                   label="CSV"
                   onClick={() => setImportFormat("csv")}
-                  color={importFormat === "csv" ? "primary" : "default"}
-                  variant={importFormat === "csv" ? "filled" : "outlined"}
+                  color={
+                    importFormat === "csv" ? "primary" : "default"
+                  }
+                  variant={
+                    importFormat === "csv" ? "filled" : "outlined"
+                  }
                   clickable
                 />
               </Box>
@@ -278,7 +418,13 @@ function DataManagement() {
             size="large"
             onClick={handleImport}
             disabled={!importFile || loading}
-            startIcon={loading ? <CircularProgress size={20} /> : <FileUpload />}
+            startIcon={
+              loading ? (
+                <CircularProgress size={20} />
+              ) : (
+                <FileUpload />
+              )
+            }
             sx={{ minWidth: 200 }}
           >
             {loading ? "Importing..." : "Import Data"}
@@ -286,8 +432,9 @@ function DataManagement() {
 
           <Alert severity="warning" sx={{ mt: 3 }}>
             <Typography variant="body2">
-              <strong>Warning:</strong> Importing data will add to your existing records. Make sure to backup
-              your current data before importing. Duplicate records may be created.
+              <strong>Warning:</strong> Importing data will add to your
+              existing records. Make sure to backup your current data
+              before importing. Duplicate records may be created.
             </Typography>
           </Alert>
         </CardContent>

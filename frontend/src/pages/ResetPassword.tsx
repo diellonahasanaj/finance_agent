@@ -1,29 +1,37 @@
-import { useState, useEffect, useLayoutEffect, type FormEvent, type ChangeEvent } from "react";
+
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  type FormEvent,
+  type ChangeEvent,
+} from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { 
-  Box, 
-  Typography, 
-  TextField, 
-  Button, 
-  Alert, 
+import {
+  Box,
+  Typography,
+  TextField,
+  Button,
+  Alert,
   CircularProgress,
   Link,
   useTheme,
   alpha,
   InputAdornment,
-  IconButton
-} from '@mui/material';
-import { 
-  Lock as LockIcon, 
+  IconButton,
+} from "@mui/material";
+import {
+  Lock as LockIcon,
   Visibility,
   VisibilityOff,
   ArrowBack,
-  CheckCircle
-} from '@mui/icons-material';
-import { motion } from 'framer-motion';
-import AuthCard from '../components/auth/AuthCard';
-import API from '../services/api';
-import { stripResetTokenFromUrl } from '../utils/resetToken.js';
+  CheckCircle,
+} from "@mui/icons-material";
+import { motion } from "framer-motion";
+import AuthCard from "../components/auth/AuthCard";
+import API from "../services/api";
+import { stripResetTokenFromUrl } from "../utils/resetToken.js";
 
 interface FormErrors {
   password?: string;
@@ -35,141 +43,232 @@ interface ResetPasswordForm {
   confirmPassword: string;
 }
 
+interface ApiError {
+  response?: {
+    data?: {
+      error?: {
+        message?: string;
+      };
+      detail?: string;
+    };
+  };
+}
+
+interface ValidateTokenResponse {
+  valid: boolean;
+}
+
+interface ResetPasswordResponse {
+  success: boolean;
+  message?: string;
+}
+
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  const apiError = error as ApiError;
+
+  return (
+    apiError.response?.data?.error?.message ||
+    apiError.response?.data?.detail ||
+    fallback
+  );
+}
+
 function ResetPassword() {
   const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const token = searchParams.get('token');
+  const token = searchParams.get("token");
+
+  const [formData, setFormData] = useState<ResetPasswordForm>({
+    password: "",
+    confirmPassword: "",
+  });
+
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [tokenValid, setTokenValid] = useState<boolean | null>(
+    token ? null : false
+  );
 
   useLayoutEffect(() => {
     if (token) {
       stripResetTokenFromUrl(window.location.href, window.history);
     }
   }, [token]);
-  
-  const [formData, setFormData] = useState<ResetPasswordForm>({ 
-    password: '', 
-    confirmPassword: '' 
-  });
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [tokenValid, setTokenValid] = useState<boolean | null>(null);
 
-  useEffect(() => {
+  const validateToken = useCallback(async () => {
     if (!token) {
-      setError('Invalid reset link. Please request a new password reset.');
-      setTokenValid(false);
-    } else {
-      // Validate token
-      validateToken();
+      return false;
+    }
+
+    try {
+      const response = await API.post<ValidateTokenResponse>(
+        "/auth/validate-reset-token",
+        { token }
+      );
+
+      return response.data.valid;
+    } catch {
+      return false;
     }
   }, [token]);
 
-  const validateToken = async () => {
-    try {
-      const response = await API.post('/auth/validate-reset-token', { token });
-      setTokenValid(response.data.valid);
-    } catch (err) {
-      setTokenValid(false);
-      setError('Invalid or expired reset link. Please request a new password reset.');
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!token) {
+      return () => {
+        cancelled = true;
+      };
     }
-  };
+
+    const checkToken = async () => {
+      const isValid = await validateToken();
+
+      if (cancelled) return;
+
+      setTokenValid(isValid);
+
+      if (!isValid) {
+        setError(
+          "Invalid or expired reset link. Please request a new password reset."
+        );
+      }
+    };
+
+    void checkToken();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, validateToken]);
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
 
-    // Password validation
     if (!formData.password) {
-      newErrors.password = 'Password is required';
+      newErrors.password = "Password is required";
     } else if (formData.password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters long';
-    } else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])/.test(formData.password)) {
-      newErrors.password = 'Password must contain uppercase, lowercase, a number, and a special character';
-    } else if (new TextEncoder().encode(formData.password).length > 72) {
-      newErrors.password = 'Password must be no more than 72 UTF-8 bytes';
+      newErrors.password = "Password must be at least 8 characters long";
+    } else if (
+      !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])/.test(
+        formData.password
+      )
+    ) {
+      newErrors.password =
+        "Password must contain uppercase, lowercase, a number, and a special character";
+    } else if (
+      new TextEncoder().encode(formData.password).length > 72
+    ) {
+      newErrors.password =
+        "Password must be no more than 72 UTF-8 bytes";
     }
 
-    // Confirm password validation
     if (!formData.confirmPassword) {
-      newErrors.confirmPassword = 'Please confirm your password';
+      newErrors.confirmPassword = "Please confirm your password";
     } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
+      newErrors.confirmPassword = "Passwords do not match";
     }
 
     setErrors(newErrors);
+
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     if (!validateForm()) {
       return;
     }
 
+    if (!token || !tokenValid) {
+      setError(
+        "Invalid reset link. Please request a new password reset."
+      );
+      return;
+    }
+
     setLoading(true);
-    setError('');
+    setError("");
 
     try {
-      const response = await API.post('/auth/reset-password', { 
-        token: token!,
-        new_password: formData.password 
-      });
-      
+      const response = await API.post<ResetPasswordResponse>(
+        "/auth/reset-password",
+        {
+          token,
+          new_password: formData.password,
+        }
+      );
+
       if (response.data.success) {
         setSuccess(true);
       } else {
-        setError(response.data.message || 'Failed to reset password');
+        setError(response.data.message || "Failed to reset password");
       }
-    } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.response?.data?.detail || 'Failed to reset password. Please try again.');
+    } catch (err: unknown) {
+      setError(
+        getApiErrorMessage(
+          err,
+          "Failed to reset password. Please try again."
+        )
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-    
-    // Clear error when user starts typing
-    if (errors[name as keyof FormErrors]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    if (name === "password" || name === "confirmPassword") {
+      if (errors[name]) {
+        setErrors((previous) => ({
+          ...previous,
+          [name]: "",
+        }));
+      }
     }
   };
 
   const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
+    setShowPassword((previous) => !previous);
   };
 
   const toggleConfirmPasswordVisibility = () => {
-    setShowConfirmPassword(!showConfirmPassword);
+    setShowConfirmPassword((previous) => !previous);
   };
 
   if (tokenValid === false) {
     return (
-      <AuthCard 
+      <AuthCard
         title="Invalid Link"
         subtitle="The password reset link is invalid or expired"
         icon={<LockIcon />}
       >
-        <Box sx={{ width: '100%', maxWidth: 400, textAlign: 'center' }}>
+        <Box sx={{ width: "100%", maxWidth: 400, textAlign: "center" }}>
           <Alert severity="error" sx={{ mb: 3 }}>
-            {error}
+            {error ||
+              "Invalid reset link. Please request a new password reset."}
           </Alert>
-          
+
           <Button
             fullWidth
             variant="outlined"
-            onClick={() => navigate('/forgot-password')}
-            sx={{ 
+            onClick={() => navigate("/forgot-password")}
+            sx={{
               py: 2,
-              textTransform: 'none',
-              fontSize: '1rem',
+              textTransform: "none",
+              fontSize: "1rem",
               fontWeight: 600,
               borderRadius: 2,
             }}
@@ -183,12 +282,12 @@ function ResetPassword() {
 
   if (tokenValid === null) {
     return (
-      <AuthCard 
+      <AuthCard
         title="Validating..."
         subtitle="Please wait while we validate your reset link"
         icon={<LockIcon />}
       >
-        <Box sx={{ width: '100%', maxWidth: 400, textAlign: 'center' }}>
+        <Box sx={{ width: "100%", maxWidth: 400, textAlign: "center" }}>
           <CircularProgress />
         </Box>
       </AuthCard>
@@ -196,21 +295,20 @@ function ResetPassword() {
   }
 
   return (
-    <AuthCard 
+    <AuthCard
       title="Reset Password"
       subtitle="Enter your new password"
       icon={<LockIcon />}
     >
-      <Box sx={{ width: '100%', maxWidth: 400 }}>
-        {/* Success Message */}
+      <Box sx={{ width: "100%", maxWidth: 400 }}>
         {success && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <Alert 
-              severity="success" 
+            <Alert
+              severity="success"
               sx={{ mb: 3 }}
               icon={<CheckCircle />}
             >
@@ -218,13 +316,13 @@ function ResetPassword() {
                 Password reset successful!
               </Typography>
               <Typography variant="body2">
-                Your password has been updated. You can now sign in with your new password.
+                Your password has been updated. You can now sign in with
+                your new password.
               </Typography>
             </Alert>
           </motion.div>
         )}
 
-        {/* Error Message */}
         {error && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
@@ -248,7 +346,7 @@ function ResetPassword() {
                 fullWidth
                 label="New Password"
                 name="password"
-                type={showPassword ? 'text' : 'password'}
+                type={showPassword ? "text" : "password"}
                 value={formData.password}
                 onChange={handleChange}
                 error={!!errors.password}
@@ -256,7 +354,9 @@ function ResetPassword() {
                 disabled={loading}
                 sx={{ mb: 3 }}
                 InputProps={{
-                  startAdornment: <LockIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                  startAdornment: (
+                    <LockIcon sx={{ mr: 1, color: "text.secondary" }} />
+                  ),
                   endAdornment: (
                     <InputAdornment position="end">
                       <IconButton
@@ -267,7 +367,7 @@ function ResetPassword() {
                         {showPassword ? <VisibilityOff /> : <Visibility />}
                       </IconButton>
                     </InputAdornment>
-                  )
+                  ),
                 }}
               />
             </motion.div>
@@ -281,7 +381,7 @@ function ResetPassword() {
                 fullWidth
                 label="Confirm New Password"
                 name="confirmPassword"
-                type={showConfirmPassword ? 'text' : 'password'}
+                type={showConfirmPassword ? "text" : "password"}
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 error={!!errors.confirmPassword}
@@ -289,7 +389,9 @@ function ResetPassword() {
                 disabled={loading}
                 sx={{ mb: 3 }}
                 InputProps={{
-                  startAdornment: <LockIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                  startAdornment: (
+                    <LockIcon sx={{ mr: 1, color: "text.secondary" }} />
+                  ),
                   endAdornment: (
                     <InputAdornment position="end">
                       <IconButton
@@ -297,10 +399,14 @@ function ResetPassword() {
                         edge="end"
                         disabled={loading}
                       >
-                        {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                        {showConfirmPassword ? (
+                          <VisibilityOff />
+                        ) : (
+                          <Visibility />
+                        )}
                       </IconButton>
                     </InputAdornment>
-                  )
+                  ),
                 }}
               />
             </motion.div>
@@ -315,25 +421,25 @@ function ResetPassword() {
                 fullWidth
                 variant="contained"
                 disabled={loading}
-                sx={{ 
+                sx={{
                   py: 2,
-                  textTransform: 'none',
-                  fontSize: '1rem',
+                  textTransform: "none",
+                  fontSize: "1rem",
                   fontWeight: 600,
                   borderRadius: 2,
                   background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
                   boxShadow: `0 4px 14px ${alpha(theme.palette.primary.main, 0.3)}`,
-                  '&:hover': {
+                  "&:hover": {
                     background: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
                     boxShadow: `0 6px 20px ${alpha(theme.palette.primary.main, 0.4)}`,
-                    transform: 'translateY(-1px)',
+                    transform: "translateY(-1px)",
                   },
                 }}
               >
                 {loading ? (
                   <CircularProgress size={24} color="inherit" />
                 ) : (
-                  'Reset Password'
+                  "Reset Password"
                 )}
               </Button>
             </motion.div>
@@ -347,11 +453,11 @@ function ResetPassword() {
             <Button
               fullWidth
               variant="contained"
-              onClick={() => navigate('/login')}
-              sx={{ 
+              onClick={() => navigate("/login")}
+              sx={{
                 py: 2,
-                textTransform: 'none',
-                fontSize: '1rem',
+                textTransform: "none",
+                fontSize: "1rem",
                 fontWeight: 600,
                 borderRadius: 2,
               }}
@@ -361,26 +467,25 @@ function ResetPassword() {
           </motion.div>
         )}
 
-        {/* Back to Login Link */}
         {!success && (
-          <Box sx={{ textAlign: 'center', mt: 2 }}>
+          <Box sx={{ textAlign: "center", mt: 2 }}>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
             >
-              <Link 
-                component="button" 
-                variant="body2" 
-                onClick={() => navigate('/login')}
-                sx={{ 
+              <Link
+                component="button"
+                variant="body2"
+                onClick={() => navigate("/login")}
+                sx={{
                   fontWeight: 600,
                   color: theme.palette.primary.main,
-                  display: 'flex',
-                  alignItems: 'center',
+                  display: "flex",
+                  alignItems: "center",
                   gap: 0.5,
-                  '&:hover': {
-                    textDecoration: 'underline',
+                  "&:hover": {
+                    textDecoration: "underline",
                   },
                 }}
                 type="button"

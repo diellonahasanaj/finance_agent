@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Typography,
@@ -55,6 +56,14 @@ interface AnalyticsData {
   period_start?: string;
 }
 
+interface ApiError {
+  response?: {
+    data?: {
+      detail?: string;
+    };
+  };
+}
+
 const COLORS = [
   "#167653", "#3c9975", "#80b99e", "#aecfbd",
   "#687982", "#91a19a", "#c9d8d0", "#496254",
@@ -66,32 +75,42 @@ function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchAnalyticsData();
-  }, []);
-
-  const fetchAnalyticsData = async () => {
+  const fetchAnalyticsData = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await API.get("/finance/analytics", { params: { months: 6 } });
+      const response = await API.get<AnalyticsData>(
+        "/finance/analytics",
+        { params: { months: 6 } }
+      );
       setData(response.data);
       setError("");
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Failed to load analytics");
+    } catch (err: unknown) {
+      const apiError = err as ApiError;
+      setError(
+        apiError.response?.data?.detail || "Failed to load analytics"
+      );
     } finally {
       setLoading(false);
     }
+  }, []);
+
+ useEffect(() => {
+  const loadAnalytics = async () => {
+    await fetchAnalyticsData();
   };
+
+  void loadAnalytics();
+}, [fetchAnalyticsData]);
 
   const trendPeriod = data?.period_start && data?.period
     ? `${data.period_start} to ${data.period}`
     : "the selected six-month period";
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5, lg: 3 }, width: '100%', maxWidth: 1360, mx: 'auto', minWidth: 0 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: { xs: 'flex-start', sm: 'center' }, mb: { xs: 2.5, sm: 3.5 }, flexWrap: "wrap", gap: 1.5, minWidth: 0 }}>
+    <Box sx={{ p: { xs: 1.5, sm: 2.5, lg: 3 }, width: "100%", maxWidth: 1360, mx: "auto", minWidth: 0 }}>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: { xs: "flex-start", sm: "center" }, mb: { xs: 2.5, sm: 3.5 }, flexWrap: "wrap", gap: 1.5, minWidth: 0 }}>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 0.75, fontSize: { xs: '1.55rem', sm: '2rem', lg: '2.2rem' }, overflowWrap: 'anywhere' }}>
+          <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 0.75, fontSize: { xs: "1.55rem", sm: "2rem", lg: "2.2rem" }, overflowWrap: "anywhere" }}>
             Financial Analytics
           </Typography>
           <Typography variant="body1" color="text.secondary">
@@ -150,7 +169,7 @@ function AnalyticsPage() {
             <Grid item xs={12} lg={6} sx={{ minWidth: 0 }}>
               <Card sx={{ height: "100%", minWidth: 0 }}>
                 <CardContent sx={{ p: { xs: 1.75, sm: 2.5 } }}>
-                  <Typography variant="h6" sx={{ fontWeight: 650, mb: 2, overflowWrap: 'anywhere' }}>Spending by Category ({trendPeriod})</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 650, mb: 2, overflowWrap: "anywhere" }}>Spending by Category ({trendPeriod})</Typography>
                   {data.categoryBreakdown.length > 0 ? (
                     <ResponsiveContainer width="100%" height={300}>
                       <PieChart>
@@ -159,7 +178,7 @@ function AnalyticsPage() {
                           cx="50%"
                           cy="50%"
                           labelLine={false}
-                          label={({ category, percent }) => `${category}: ${(percent * 100).toFixed(0)}%`}
+                          label={({ category, percent }) => `${category}: ${((percent ?? 0) * 100).toFixed(0)}%`}
                           outerRadius={80}
                           dataKey="amount"
                         >
@@ -180,16 +199,16 @@ function AnalyticsPage() {
             <Grid item xs={12} lg={6} sx={{ minWidth: 0 }}>
               <Card sx={{ height: "100%", minWidth: 0 }}>
                 <CardContent sx={{ p: { xs: 1.75, sm: 2.5 } }}>
-                  <Typography variant="h6" sx={{ fontWeight: 650, mb: 2, overflowWrap: 'anywhere' }}>Category Breakdown ({trendPeriod})</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 650, mb: 2, overflowWrap: "anywhere" }}>Category Breakdown ({trendPeriod})</Typography>
                   <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     {data.categoryBreakdown.map((category, index) => {
                       const total = data.categoryBreakdown.reduce((sum, c) => sum + c.amount, 0);
                       const percentage = total > 0 ? ((category.amount / total) * 100).toFixed(1) : "0";
                       return (
                         <Box key={category.category}>
-                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: 'baseline', flexWrap: 'wrap', gap: 0.5, mb: 0.5 }}>
-                            <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{category.category}</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 0.5, mb: 0.5 }}>
+                            <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{category.category}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }}>
                               {formatCurrency(category.amount)} ({percentage}%)
                             </Typography>
                           </Box>
@@ -214,7 +233,7 @@ function AnalyticsPage() {
 
           <Card sx={{ minWidth: 0 }}>
             <CardContent sx={{ p: { xs: 1.75, sm: 2.5 }, minWidth: 0 }}>
-              <Typography variant="h6" sx={{ fontWeight: 650, mb: 2, overflowWrap: 'anywhere' }}>Monthly Trends ({trendPeriod})</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 650, mb: 2, overflowWrap: "anywhere" }}>Monthly Trends ({trendPeriod})</Typography>
               {data.monthlyTrends.length > 0 ? (
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={data.monthlyTrends}>

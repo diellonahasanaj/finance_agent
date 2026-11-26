@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from "react";
 import {
   Box,
@@ -19,6 +20,7 @@ import {
 import { ArrowBack, Save, AutoAwesome } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
+import type { ChangeEvent, FormEvent } from "react";
 
 const DEFAULT_CATEGORIES = [
   "Food",
@@ -32,21 +34,40 @@ const DEFAULT_CATEGORIES = [
   "Other",
 ];
 
+interface ExpenseFormData {
+  amount: string;
+  category: string;
+  description: string;
+  date: string;
+}
+
+interface Classification {
+  category: string;
+  confidence: number;
+  explanation: string;
+}
+
+interface ApiError {
+  response?: {
+    data?: {
+      detail?: string;
+    };
+  };
+}
+
 function AddExpense() {
   const theme = useTheme();
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
+
+  const [formData, setFormData] = useState<ExpenseFormData>({
     amount: "",
     category: "",
     description: "",
     date: new Date().toISOString().split("T")[0],
   });
-  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
-  const [classification, setClassification] = useState<{
-    category: string;
-    confidence: number;
-    explanation: string;
-  } | null>(null);
+
+  const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+  const [classification, setClassification] = useState<Classification | null>(null);
   const [loading, setLoading] = useState(false);
   const [classifying, setClassifying] = useState(false);
   const [error, setError] = useState("");
@@ -59,10 +80,18 @@ function AddExpense() {
           setCategories(res.data.categories);
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         console.error("Failed to fetch categories:", err);
-        // Fallback to default categories if endpoint fails
-        setCategories(["Food", "Transport", "Shopping", "Entertainment", "Bills", "Health", "Education", "Other"]);
+        setCategories([
+          "Food",
+          "Transport",
+          "Shopping",
+          "Entertainment",
+          "Bills",
+          "Health",
+          "Education",
+          "Other",
+        ]);
       });
   }, []);
 
@@ -71,20 +100,30 @@ function AddExpense() {
       setClassification(null);
       return;
     }
+
     try {
       setClassifying(true);
+
       const response = await API.post("/recommendations/classify-expense", {
         title: description,
         description,
       });
-      const result = response.data;
+
+      const result = response.data as Classification & {
+        classified_category: string;
+      };
+
       setClassification({
         category: result.classified_category,
         confidence: result.confidence,
         explanation: result.explanation,
       });
+
       if (!formData.category) {
-        setFormData((prev) => ({ ...prev, category: result.classified_category }));
+        setFormData((prev) => ({
+          ...prev,
+          category: result.classified_category,
+        }));
       }
     } catch {
       setClassification(null);
@@ -99,10 +138,11 @@ function AddExpense() {
         classifyExpense(formData.description);
       }
     }, 500);
+
     return () => clearTimeout(timer);
   }, [formData.description, classifyExpense]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setError("");
@@ -115,29 +155,46 @@ function AddExpense() {
         description: formData.description,
         date: formData.date,
       });
+
       setSuccess(true);
+
       setFormData({
         amount: "",
         category: "",
         description: "",
         date: new Date().toISOString().split("T")[0],
       });
+
       setClassification(null);
       setTimeout(() => navigate("/dashboard"), 1500);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Failed to add expense");
+    } catch (err: unknown) {
+      const apiError = err as ApiError;
+      setError(apiError.response?.data?.detail || "Failed to add expense");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleChange = (field: string) => (e: any) => {
-    setFormData({ ...formData, [field]: e.target.value });
-  };
+  const handleChange =
+    (field: keyof ExpenseFormData) =>
+    (
+      e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | {
+        target: { value: unknown };
+      }
+    ) => {
+      setFormData((prev) => ({
+        ...prev,
+        [field]: String(e.target.value),
+      }));
+    };
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: { xs: '100%', sm: 600 }, mx: "auto" }}>
-      <Button startIcon={<ArrowBack />} onClick={() => navigate("/dashboard")} sx={{ mb: 2 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: { xs: "100%", sm: 600 }, mx: "auto" }}>
+      <Button
+        startIcon={<ArrowBack />}
+        onClick={() => navigate("/dashboard")}
+        sx={{ mb: 2 }}
+      >
         Back to Dashboard
       </Button>
 
@@ -146,21 +203,23 @@ function AddExpense() {
           <Typography variant="h4" sx={{ fontWeight: 600, mb: 1 }}>
             Add Expense
           </Typography>
+
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
             Expenses are automatically categorized using rule-based keyword matching.
           </Typography>
 
           {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-          {success && <Alert severity="success" sx={{ mb: 3 }}>Expense added successfully!</Alert>}
+          {success && (
+            <Alert severity="success" sx={{ mb: 3 }}>
+              Expense added successfully!
+            </Alert>
+          )}
 
           {classification && (
-            <Alert
-              severity="info"
-              icon={<AutoAwesome />}
-              sx={{ mb: 3 }}
-            >
+            <Alert severity="info" icon={<AutoAwesome />} sx={{ mb: 3 }}>
               Suggested category: <strong>{classification.category}</strong>{" "}
-              ({(classification.confidence * 100).toFixed(0)}% confidence). {classification.explanation}
+              ({(classification.confidence * 100).toFixed(0)}% confidence).{" "}
+              {classification.explanation}
             </Alert>
           )}
 
@@ -177,6 +236,7 @@ function AddExpense() {
                   onChange={handleChange("amount")}
                 />
               </Grid>
+
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
@@ -188,6 +248,7 @@ function AddExpense() {
                   InputLabelProps={{ shrink: true }}
                 />
               </Grid>
+
               <Grid item xs={12}>
                 <TextField
                   fullWidth
@@ -198,9 +259,14 @@ function AddExpense() {
                   value={formData.description}
                   onChange={handleChange("description")}
                   placeholder="e.g. Grocery shopping at supermarket"
-                  helperText={classifying ? "Classifying..." : "Type a description to auto-suggest a category"}
+                  helperText={
+                    classifying
+                      ? "Classifying..."
+                      : "Type a description to auto-suggest a category"
+                  }
                 />
               </Grid>
+
               <Grid item xs={12}>
                 <FormControl fullWidth>
                   <InputLabel>Category</InputLabel>
@@ -216,10 +282,11 @@ function AddExpense() {
                           <Chip label="Suggested" size="small" sx={{ ml: 1 }} />
                         )}
                       </MenuItem>
-                    ))}
+                      ))}
                   </Select>
                 </FormControl>
               </Grid>
+
               <Grid item xs={12}>
                 <Button
                   type="submit"
@@ -230,7 +297,9 @@ function AddExpense() {
                   sx={{
                     py: 1.5,
                     backgroundColor: theme.palette.error.main,
-                    "&:hover": { backgroundColor: theme.palette.error.dark },
+                    "&:hover": {
+                      backgroundColor: theme.palette.error.dark,
+                    },
                   }}
                 >
                   {loading ? "Adding Expense..." : "Add Expense"}

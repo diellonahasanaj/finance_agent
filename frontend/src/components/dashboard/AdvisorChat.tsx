@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
@@ -25,45 +26,62 @@ import {
 import API from '../../services/api';
 import { formatCurrency, formatCurrencyText } from '../../utils/currency';
 
+interface AdvisorResponseData {
+  top_categories?: [string, number][];
+  balance?: number;
+  period?: string;
+}
+
+interface AdvisorChatResponse {
+  response?: unknown;
+  data?: AdvisorResponseData;
+}
+
 interface ChatMessage {
   id: string;
   type: 'user' | 'advisor';
   content: string;
   timestamp: Date;
-  data?: any;
+  data?: AdvisorResponseData;
 }
-
 
 interface AdvisorChatProps {
   onClose?: () => void;
   compact?: boolean;
 }
 
-const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) => {
+const AdvisorChat: React.FC<AdvisorChatProps> = ({
+  onClose,
+  compact = false,
+}) => {
   const theme = useTheme();
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || loading) return;
 
-    // Add user message
+    const messageText = input.trim();
+
+    if (!messageText || loading) return;
+
     const userMessage: ChatMessage = {
       id: `user_${Date.now()}`,
       type: 'user',
-      content: input,
+      content: messageText,
       timestamp: new Date(),
     };
 
@@ -72,10 +90,15 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
     setLoading(true);
 
     try {
-      const response = await API.post('/finance/ai-chat', { message: input });
+      const response = await API.post<AdvisorChatResponse>(
+        '/finance/ai-chat',
+        { message: messageText }
+      );
+
       if (typeof response.data?.response !== 'string') {
         throw new Error('Unexpected advisor response');
       }
+
       const advisorMessage: ChatMessage = {
         id: `advisor_${Date.now()}`,
         type: 'advisor',
@@ -85,13 +108,14 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
       };
 
       setMessages((prev) => [...prev, advisorMessage]);
-    } catch (error) {
+    } catch {
       const errorMessage: ChatMessage = {
         id: `error_${Date.now()}`,
         type: 'advisor',
         content: 'Sorry, I encountered an error. Please try again.',
         timestamp: new Date(),
       };
+
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
       setLoading(false);
@@ -108,23 +132,33 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
     if (msg.type === 'advisor' && msg.data) {
       return (
         <Box>
-          <Typography variant="body2" sx={{ mb: 1, whiteSpace: 'pre-wrap' }}>
+          <Typography
+            variant="body2"
+            sx={{ mb: 1, whiteSpace: 'pre-wrap' }}
+          >
             {formatCurrencyText(msg.content)}
           </Typography>
-          {msg.data.top_categories && msg.data.top_categories.length > 0 && (
-            <Box sx={{ mt: 1 }}>
-              <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-                {msg.data.top_categories.map(([cat, amount]: [string, number], idx: number) => (
-                  <Chip
-                    key={idx}
-                    label={`${cat}: ${formatCurrency(amount)}`}
-                    size="small"
-                    variant="outlined"
-                  />
-                ))}
-              </Stack>
-            </Box>
-          )}
+
+          {msg.data.top_categories &&
+            msg.data.top_categories.length > 0 && (
+              <Box sx={{ mt: 1 }}>
+                <Stack
+                  direction="row"
+                  spacing={0.5}
+                  sx={{ flexWrap: 'wrap', gap: 0.5 }}
+                >
+                  {msg.data.top_categories.map(([cat, amount], idx) => (
+                    <Chip
+                      key={`${cat}-${idx}`}
+                      label={`${cat}: ${formatCurrency(amount)}`}
+                      size="small"
+                      variant="outlined"
+                    />
+                  ))}
+                </Stack>
+              </Box>
+            )}
+
           {msg.data.balance !== undefined && (
             <Box sx={{ mt: 1 }}>
               <Chip
@@ -138,9 +172,15 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
         </Box>
       );
     }
+
     return (
-      <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-        {msg.type === 'advisor' ? formatCurrencyText(msg.content) : msg.content}
+      <Typography
+        variant="body2"
+        sx={{ whiteSpace: 'pre-wrap' }}
+      >
+        {msg.type === 'advisor'
+          ? formatCurrencyText(msg.content)
+          : msg.content}
       </Typography>
     );
   };
@@ -179,6 +219,7 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
             Financial Advisor
           </Typography>
         </Stack>
+
         <Stack direction="row" spacing={0.5}>
           <Tooltip title="Clear chat">
             <IconButton
@@ -189,6 +230,7 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
               <RefreshIcon />
             </IconButton>
           </Tooltip>
+
           {onClose && (
             <Tooltip title="Close">
               <IconButton
@@ -214,9 +256,10 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
           flexDirection: 'column',
           gap: 1.5,
           height: compact ? messagesHeight : 'auto',
-          backgroundColor: theme.palette.mode === 'dark'
-            ? theme.palette.background.default
-            : '#fafafa',
+          backgroundColor:
+            theme.palette.mode === 'dark'
+              ? theme.palette.background.default
+              : '#fafafa',
         }}
       >
         {messages.length === 0 && (
@@ -231,8 +274,10 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
             }}
           >
             <BotIcon sx={{ fontSize: 48, mb: 1, opacity: 0.5 }} />
+
             <Typography variant="body2" textAlign="center">
-              Hello! I'm your Financial Advisor. Ask me about your spending, budget, or financial goals.
+              Hello! I'm your Financial Advisor. Ask me about your spending,
+              budget, or financial goals.
             </Typography>
           </Box>
         )}
@@ -243,7 +288,8 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
             sx={{
               display: 'flex',
               width: '100%',
-              justifyContent: msg.type === 'user' ? 'flex-end' : 'flex-start',
+              justifyContent:
+                msg.type === 'user' ? 'flex-end' : 'flex-start',
               gap: 1,
               minWidth: 0,
             }}
@@ -266,14 +312,16 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
                 maxWidth: { xs: 'calc(100% - 42px)', sm: '80%', md: '75%' },
                 minWidth: 0,
                 overflowWrap: 'anywhere',
-                backgroundColor: msg.type === 'user'
-                  ? theme.palette.primary.main
-                  : '#f2f6f3',
+                backgroundColor:
+                  msg.type === 'user'
+                    ? theme.palette.primary.main
+                    : '#f2f6f3',
                 color: msg.type === 'user' ? 'white' : 'inherit',
               }}
             >
               <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
                 {renderMessageContent(msg)}
+
                 <Typography
                   variant="caption"
                   sx={{
@@ -316,6 +364,7 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
             >
               <BotIcon sx={{ fontSize: 20 }} />
             </Avatar>
+
             <CircularProgress size={24} sx={{ mt: 1 }} />
           </Box>
         )}
@@ -350,6 +399,7 @@ const AdvisorChat: React.FC<AdvisorChatProps> = ({ onClose, compact = false }) =
             },
           }}
         />
+
         <Button
           type="submit"
           variant="contained"

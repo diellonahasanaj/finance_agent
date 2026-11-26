@@ -1,37 +1,36 @@
 
-
 import API from "../services/api";
-import { 
-  TextField, 
-  Button, 
-  Typography, 
-  Alert, 
-  Link, 
-  InputAdornment, 
-  IconButton, 
-  CircularProgress, 
+import {
+  TextField,
+  Button,
+  Typography,
+  Alert,
+  Link,
+  InputAdornment,
+  IconButton,
+  CircularProgress,
   Box,
   LinearProgress,
   useTheme,
   alpha,
-  Divider
-} from '@mui/material';
+  Divider,
+} from "@mui/material";
 import type { FormEvent, ChangeEvent } from "react";
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-  Visibility, 
-  VisibilityOff, 
-  Email as EmailIcon, 
-  Lock as LockIcon, 
-  Person as PersonIcon, 
-  CheckCircle, 
+import {
+  Visibility,
+  VisibilityOff,
+  Email as EmailIcon,
+  Lock as LockIcon,
+  Person as PersonIcon,
+  CheckCircle,
   Cancel,
   Google,
-  GitHub
-} from '@mui/icons-material';
-import { motion } from 'framer-motion';
-import AuthCard from '../components/auth/AuthCard';
+  GitHub,
+} from "@mui/icons-material";
+import { motion } from "framer-motion";
+import AuthCard from "../components/auth/AuthCard";
 
 interface FormErrors {
   name?: string;
@@ -57,82 +56,121 @@ interface RegisterProps {
   onRegister?: () => void;
 }
 
+interface RegisterResponse {
+  success: boolean;
+  message?: string;
+  development_verification_url?: string;
+}
+
+interface ApiError {
+  response?: {
+    data?: {
+      error?: {
+        message?: string;
+      };
+      detail?: string;
+    };
+  };
+}
+
+const passwordRequirements = [
+  { regex: /[A-Z]/, text: "One uppercase letter" },
+  { regex: /[a-z]/, text: "One lowercase letter" },
+  { regex: /\d/, text: "One number" },
+  {
+    regex: /[!@#$%^&*(),.?":{}|<>]/,
+    text: "One special character",
+  },
+  { regex: /.{8,}/, text: "At least 8 characters" },
+];
+
 function Register({ onRegister }: RegisterProps) {
   const theme = useTheme();
-  const [form, setForm] = useState<RegisterForm>({ name: "", email: "", password: "", confirmPassword: "" });
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState<RegisterForm>({
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
-  const [passwordStrength, setPasswordStrength] = useState({ score: 0, feedback: [] as string[] });
-  const navigate = useNavigate();
 
-  const passwordRequirements: PasswordCheck[] = [
-    { regex: /[A-Z]/, text: "One uppercase letter", met: false },
-    { regex: /[a-z]/, text: "One lowercase letter", met: false },
-    { regex: /\d/, text: "One number", met: false },
-    { regex: /[!@#$%^&*(),.?":{}|<>]/, text: "One special character", met: false },
-    { regex: /.{8,}/, text: "At least 8 characters", met: false }
-  ];
+  // Calculate password requirements directly from the password.
+  const passwordChecks: PasswordCheck[] = useMemo(
+    () =>
+      passwordRequirements.map((req) => ({
+        ...req,
+        met: req.regex.test(form.password),
+      })),
+    [form.password]
+  );
 
-  const [passwordChecks, setPasswordChecks] = useState<PasswordCheck[]>(passwordRequirements);
+  const passwordStrength = useMemo(() => {
+    const score = passwordChecks.filter((check) => check.met).length;
 
-  useEffect(() => {
-    const checks = passwordRequirements.map(req => ({
-      ...req,
-      met: req.regex.test(form.password)
-    }));
-    setPasswordChecks(checks);
-    
-    const score = checks.filter(check => check.met).length;
-    setPasswordStrength({ 
-      score, 
-      feedback: checks.filter(check => !check.met).map(check => check.text) 
-    });
-  }, [form.password]);
+    return {
+      score,
+      feedback: passwordChecks
+        .filter((check) => !check.met)
+        .map((check) => check.text),
+    };
+  }, [passwordChecks]);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setForm({ ...form, [name]: value });
-    
-    // Clear field error when user starts typing
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
     if (errors[name as keyof FormErrors]) {
-      setErrors({ ...errors, [name]: "" });
+      setErrors((previous) => ({
+        ...previous,
+        [name]: "",
+      }));
     }
   };
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
-    
-    if (!form.name) {
+
+    if (!form.name.trim()) {
       newErrors.name = "Name is required";
-    } else if (form.name.length < 2) {
+    } else if (form.name.trim().length < 2) {
       newErrors.name = "Name must be at least 2 characters";
     } else if (form.name.length > 100) {
       newErrors.name = "Name must be less than 100 characters";
-    } else if (!/^[a-zA-Z\s\-\.]+$/.test(form.name)) {
-      newErrors.name = "Name can only contain letters, spaces, hyphens, and periods";
+    } else if (!/^[a-zA-Z\s.-]+$/.test(form.name)) {
+      newErrors.name =
+        "Name can only contain letters, spaces, hyphens, and periods";
     }
-    
+
     if (!form.email) {
       newErrors.email = "Email is required";
     } else if (!/\S+@\S+\.\S+/.test(form.email)) {
       newErrors.email = "Email is invalid";
     }
-    
+
     if (!form.password) {
       newErrors.password = "Password is required";
     } else if (passwordStrength.score < 5) {
-      newErrors.password = "Password does not meet all requirements";
+      newErrors.password =
+        "Password does not meet all requirements";
     }
-    
+
     if (!form.confirmPassword) {
       newErrors.confirmPassword = "Please confirm your password";
     } else if (form.password !== form.confirmPassword) {
       newErrors.confirmPassword = "Passwords do not match";
     }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -140,40 +178,49 @@ function Register({ onRegister }: RegisterProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
-    
+
     if (!validateForm()) {
       return;
     }
-    
+
     setLoading(true);
-    
+
     try {
-      const res = await API.post("/auth/register", {
-        name: form.name,
-        email: form.email,
-        password: form.password
-      });
-      
+      const res = await API.post<RegisterResponse>(
+        "/auth/register",
+        {
+          name: form.name,
+          email: form.email,
+          password: form.password,
+        }
+      );
+
       if (res.data.success) {
         if (onRegister) {
           onRegister();
         }
-        
-        // Show success message and redirect to login
+
         setError("");
-        navigate('/login', { 
+
+        navigate("/login", {
           state: {
-            message: res.data.message || "Registration completed.",
-            developmentVerificationUrl: res.data.development_verification_url,
-          }
+            message:
+              res.data.message || "Registration completed.",
+            developmentVerificationUrl:
+              res.data.development_verification_url,
+          },
         });
       } else {
         setError(res.data.message || "Registration failed");
       }
-    } catch (err: any) {
-      const errorMessage = err.response?.data?.error?.message || 
-                          err.response?.data?.detail || 
-                          "Registration failed. Please try again.";
+    } catch (err: unknown) {
+      const apiError = err as ApiError;
+
+      const errorMessage =
+        apiError.response?.data?.error?.message ||
+        apiError.response?.data?.detail ||
+        "Registration failed. Please try again.";
+
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -181,9 +228,18 @@ function Register({ onRegister }: RegisterProps) {
   };
 
   const getPasswordStrengthColor = () => {
-    if (passwordStrength.score <= 2) return theme.palette.error.main;
-    if (passwordStrength.score <= 3) return theme.palette.warning.main;
-    if (passwordStrength.score <= 4) return theme.palette.info.main;
+    if (passwordStrength.score <= 2) {
+      return theme.palette.error.main;
+    }
+
+    if (passwordStrength.score <= 3) {
+      return theme.palette.warning.main;
+    }
+
+    if (passwordStrength.score <= 4) {
+      return theme.palette.info.main;
+    }
+
     return theme.palette.success.main;
   };
 
@@ -200,7 +256,15 @@ function Register({ onRegister }: RegisterProps) {
       subtitle="Join Personal Finance to manage your money smarter"
       icon={<PersonIcon />}
     >
-      <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Box
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 3,
+        }}
+      >
         {error && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
@@ -213,8 +277,12 @@ function Register({ onRegister }: RegisterProps) {
         )}
 
         {/* Social Login Buttons */}
-        <Box sx={{ display: 'flex', gap: 2, mb: 1 }}>
-          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} style={{ flex: 1 }}>
+        <Box sx={{ display: "flex", gap: 2, mb: 1 }}>
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            style={{ flex: 1 }}
+          >
             <Button
               fullWidth
               variant="outlined"
@@ -223,16 +291,24 @@ function Register({ onRegister }: RegisterProps) {
                 py: 1.5,
                 borderColor: alpha(theme.palette.divider, 0.3),
                 color: theme.palette.text.secondary,
-                '&:hover': {
+                "&:hover": {
                   borderColor: theme.palette.primary.main,
-                  backgroundColor: alpha(theme.palette.primary.main, 0.04),
+                  backgroundColor: alpha(
+                    theme.palette.primary.main,
+                    0.04
+                  ),
                 },
               }}
             >
               Google
             </Button>
           </motion.div>
-          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} style={{ flex: 1 }}>
+
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            style={{ flex: 1 }}
+          >
             <Button
               fullWidth
               variant="outlined"
@@ -241,9 +317,12 @@ function Register({ onRegister }: RegisterProps) {
                 py: 1.5,
                 borderColor: alpha(theme.palette.divider, 0.3),
                 color: theme.palette.text.secondary,
-                '&:hover': {
+                "&:hover": {
                   borderColor: theme.palette.primary.main,
-                  backgroundColor: alpha(theme.palette.primary.main, 0.04),
+                  backgroundColor: alpha(
+                    theme.palette.primary.main,
+                    0.04
+                  ),
                 },
               }}
             >
@@ -282,15 +361,18 @@ function Register({ onRegister }: RegisterProps) {
             }}
             disabled={loading}
             sx={{
-              '& .MuiOutlinedInput-root': {
-                '&.Mui-focused': {
-                  boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.1)}`,
+              "& .MuiOutlinedInput-root": {
+                "&.Mui-focused": {
+                  boxShadow: `0 0 0 3px ${alpha(
+                    theme.palette.primary.main,
+                    0.1
+                  )}`,
                 },
               },
             }}
           />
         </motion.div>
-        
+
         {/* Email Field */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
@@ -316,15 +398,18 @@ function Register({ onRegister }: RegisterProps) {
             }}
             disabled={loading}
             sx={{
-              '& .MuiOutlinedInput-root': {
-                '&.Mui-focused': {
-                  boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.1)}`,
+              "& .MuiOutlinedInput-root": {
+                "&.Mui-focused": {
+                  boxShadow: `0 0 0 3px ${alpha(
+                    theme.palette.primary.main,
+                    0.1
+                  )}`,
                 },
               },
             }}
           />
         </motion.div>
-        
+
         {/* Password Field */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
@@ -351,103 +436,146 @@ function Register({ onRegister }: RegisterProps) {
                 <InputAdornment position="end">
                   <IconButton
                     aria-label="toggle password visibility"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() =>
+                      setShowPassword(!showPassword)
+                    }
                     edge="end"
                     disabled={loading}
                     sx={{
-                      '&:hover': {
-                        backgroundColor: alpha(theme.palette.action.hover, 0.08),
+                      "&:hover": {
+                        backgroundColor: alpha(
+                          theme.palette.action.hover,
+                          0.08
+                        ),
                       },
                     }}
                   >
-                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                    {showPassword ? (
+                      <VisibilityOff />
+                    ) : (
+                      <Visibility />
+                    )}
                   </IconButton>
                 </InputAdornment>
               ),
             }}
             disabled={loading}
             sx={{
-              '& .MuiOutlinedInput-root': {
-                '&.Mui-focused': {
-                  boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.1)}`,
+              "& .MuiOutlinedInput-root": {
+                "&.Mui-focused": {
+                  boxShadow: `0 0 0 3px ${alpha(
+                    theme.palette.primary.main,
+                    0.1
+                  )}`,
                 },
               },
             }}
           />
         </motion.div>
-        
+
         {/* Password Strength Indicator */}
         {form.password && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
+            animate={{ opacity: 1, height: "auto" }}
             transition={{ duration: 0.3 }}
           >
             <Box sx={{ mt: 1, mb: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ mr: 1, color: theme.palette.text.secondary }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  mb: 1,
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{
+                    mr: 1,
+                    color: theme.palette.text.secondary,
+                  }}
+                >
                   Password strength:
                 </Typography>
-                <Typography 
-                  variant="caption" 
-                  sx={{ 
-                    fontWeight: 'bold',
-                    color: getPasswordStrengthColor()
+
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: "bold",
+                    color: getPasswordStrengthColor(),
                   }}
                 >
                   {getPasswordStrengthText()}
                 </Typography>
               </Box>
-              
+
               {/* Progress Bar */}
-              <Box sx={{ width: '100%', mb: 1 }}>
-                <LinearProgress 
-                  variant="determinate" 
+              <Box sx={{ width: "100%", mb: 1 }}>
+                <LinearProgress
+                  variant="determinate"
                   value={(passwordStrength.score / 5) * 100}
                   sx={{
                     height: 4,
                     borderRadius: 2,
-                    backgroundColor: alpha(theme.palette.divider, 0.2),
-                    '& .MuiLinearProgress-bar': {
-                      backgroundColor: getPasswordStrengthColor(),
+                    backgroundColor: alpha(
+                      theme.palette.divider,
+                      0.2
+                    ),
+                    "& .MuiLinearProgress-bar": {
+                      backgroundColor:
+                        getPasswordStrengthColor(),
                       borderRadius: 2,
                     },
                   }}
                 />
               </Box>
-              
+
               {/* Requirements */}
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 0.5,
+                }}
+              >
                 {passwordChecks.map((check, index) => (
                   <motion.div
                     key={index}
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.4 + index * 0.05 }}
-                    style={{ display: 'flex', alignItems: 'center' }}
+                    transition={{
+                      delay: 0.4 + index * 0.05,
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                    }}
                   >
                     {check.met ? (
-                      <CheckCircle 
-                        sx={{ 
-                          fontSize: 16, 
-                          color: theme.palette.success.main, 
-                          mr: 1 
-                        }} 
+                      <CheckCircle
+                        sx={{
+                          fontSize: 16,
+                          color: theme.palette.success.main,
+                          mr: 1,
+                        }}
                       />
                     ) : (
-                      <Cancel 
-                        sx={{ 
-                          fontSize: 16, 
-                          color: theme.palette.error.main, 
-                          mr: 1 
-                        }} 
+                      <Cancel
+                        sx={{
+                          fontSize: 16,
+                          color: theme.palette.error.main,
+                          mr: 1,
+                        }}
                       />
                     )}
-                    <Typography 
-                      variant="caption" 
-                      sx={{ 
-                        color: check.met ? theme.palette.success.main : theme.palette.error.main,
-                        fontSize: '0.75rem'
+
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: check.met
+                          ? theme.palette.success.main
+                          : theme.palette.error.main,
+                        fontSize: "0.75rem",
                       }}
                     >
                       {check.text}
@@ -458,7 +586,7 @@ function Register({ onRegister }: RegisterProps) {
             </Box>
           </motion.div>
         )}
-        
+
         {/* Confirm Password Field */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
@@ -467,7 +595,9 @@ function Register({ onRegister }: RegisterProps) {
         >
           <TextField
             name="confirmPassword"
-            type={showConfirmPassword ? "text" : "password"}
+            type={
+              showConfirmPassword ? "text" : "password"
+            }
             label="Confirm Password"
             value={form.confirmPassword}
             onChange={handleChange}
@@ -485,25 +615,39 @@ function Register({ onRegister }: RegisterProps) {
                 <InputAdornment position="end">
                   <IconButton
                     aria-label="toggle confirm password visibility"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    onClick={() =>
+                      setShowConfirmPassword(
+                        !showConfirmPassword
+                      )
+                    }
                     edge="end"
                     disabled={loading}
                     sx={{
-                      '&:hover': {
-                        backgroundColor: alpha(theme.palette.action.hover, 0.08),
+                      "&:hover": {
+                        backgroundColor: alpha(
+                          theme.palette.action.hover,
+                          0.08
+                        ),
                       },
                     }}
                   >
-                    {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                    {showConfirmPassword ? (
+                      <VisibilityOff />
+                    ) : (
+                      <Visibility />
+                    )}
                   </IconButton>
                 </InputAdornment>
               ),
             }}
             disabled={loading}
             sx={{
-              '& .MuiOutlinedInput-root': {
-                '&.Mui-focused': {
-                  boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.1)}`,
+              "& .MuiOutlinedInput-root": {
+                "&.Mui-focused": {
+                  boxShadow: `0 0 0 3px ${alpha(
+                    theme.palette.primary.main,
+                    0.1
+                  )}`,
                 },
               },
             }}
@@ -516,57 +660,71 @@ function Register({ onRegister }: RegisterProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
         >
-          <Button 
-            type="submit" 
-            variant="contained" 
+          <Button
+            type="submit"
+            variant="contained"
             size="large"
-            disabled={loading || passwordStrength.score < 5}
+            disabled={
+              loading || passwordStrength.score < 5
+            }
             fullWidth
-            sx={{ 
+            sx={{
               py: 2,
-              textTransform: 'none',
-              fontSize: '1rem',
+              textTransform: "none",
+              fontSize: "1rem",
               fontWeight: 600,
               borderRadius: 2,
               background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-              boxShadow: `0 4px 14px ${alpha(theme.palette.primary.main, 0.3)}`,
-              '&:hover': {
+              boxShadow: `0 4px 14px ${alpha(
+                theme.palette.primary.main,
+                0.3
+              )}`,
+              "&:hover": {
                 background: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
-                boxShadow: `0 6px 20px ${alpha(theme.palette.primary.main, 0.4)}`,
-                transform: 'translateY(-1px)',
+                boxShadow: `0 6px 20px ${alpha(
+                  theme.palette.primary.main,
+                  0.4
+                )}`,
+                transform: "translateY(-1px)",
               },
-              '&:disabled': {
+              "&:disabled": {
                 background: theme.palette.action.disabled,
-                boxShadow: 'none',
+                boxShadow: "none",
               },
             }}
           >
             {loading ? (
-              <CircularProgress size={24} color="inherit" />
+              <CircularProgress
+                size={24}
+                color="inherit"
+              />
             ) : (
-              'Create Account'
+              "Create Account"
             )}
           </Button>
         </motion.div>
 
         {/* Sign In Link */}
-        <Box sx={{ textAlign: 'center', mt: 2 }}>
+        <Box sx={{ textAlign: "center", mt: 2 }}>
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.7 }}
           >
-            <Typography variant="body2" color="text.secondary">
-              Already have an account?{' '}
-              <Link 
-                component="button" 
-                variant="body2" 
-                onClick={() => navigate('/login')}
-                sx={{ 
+            <Typography
+              variant="body2"
+              color="text.secondary"
+            >
+              Already have an account?{" "}
+              <Link
+                component="button"
+                variant="body2"
+                onClick={() => navigate("/login")}
+                sx={{
                   fontWeight: 600,
                   color: theme.palette.primary.main,
-                  '&:hover': {
-                    textDecoration: 'underline',
+                  "&:hover": {
+                    textDecoration: "underline",
                   },
                 }}
                 type="button"
