@@ -1,5 +1,6 @@
 """Isolated tests for shared JSON persistence primitives."""
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -67,7 +68,7 @@ def test_failed_atomic_replace_cleans_temporary_file(tmp_path, monkeypatch):
     assert target.read_text(encoding="utf-8") == '{"old": true}'
     assert list(tmp_path.iterdir()) == [target]
 
-
+@pytest.mark.skipif(os.name != "nt", reason="Windows-specific file locking behavior")
 def test_transient_windows_replace_denial_is_retried(tmp_path, monkeypatch):
     target = tmp_path / "records.json"
     write_json(target, {"old": True})
