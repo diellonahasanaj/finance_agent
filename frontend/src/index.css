@@ -1,0 +1,136 @@
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+html {
+  background: #f5f7f8;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: #172b3a;
+  font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  overflow-x: clip;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button {
+  font: inherit;
+}
+
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+
+main,
+main > div,
+main .MuiBox-root,
+main .MuiStack-root,
+main .MuiGrid-root,
+main .MuiFormControl-root,
+main .MuiTextField-root,
+.MuiGrid-item,
+.MuiCardContent-root,
+.MuiDialogContent-root {
+  min-width: 0;
+}
+
+main .MuiTypography-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+main .MuiFormControl-root,
+main .MuiTextField-root {
+  max-width: 100%;
+}
+
+.MuiContainer-root,
+.MuiPaper-root,
+.MuiCard-root {
+  max-width: 100%;
+}
+
+.MuiTableContainer-root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.MuiDialog-paper {
+  max-width: min(600px, calc(100vw - 24px));
+}
+
+body .MuiButton-contained {
+  background-color: #167653 !important;
+  background-image: none !important;
+}
+
+body .MuiButton-contained:hover {
+  background-color: #105b3f !important;
+}
+
+@media (max-width: 899.95px) {
+  main {
+    width: 100%;
+  }
+}
+
+@media (max-width: 599.95px) {
+  .MuiDialog-paper {
+    width: calc(100% - 24px);
+    margin: 12px;
+  }
+
+  .MuiTable-root {
+    min-width: 560px;
+  }
+
+  .recharts-pie-labels,
+  .recharts-yAxis .recharts-cartesian-axis-tick {
+    display: none;
+  }
+
+  .MuiCardContent-root {
+    padding: 16px;
+  }
+
+  .MuiCardContent-root:last-child {
+    padding-bottom: 16px;
+  }
+
+  .MuiButton-root {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
